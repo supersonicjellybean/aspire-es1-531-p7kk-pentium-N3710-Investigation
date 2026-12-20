@@ -258,6 +258,7 @@ sudo mount -t debugfs none /sys/kernel/debug
 ```
 <div align="center">(Mounting the debugfs filesystem)</div>
 and
+
 ```bash
 sudo grep -E "INT33FF|cherryview" /proc/iomem
 ```
