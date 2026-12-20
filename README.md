@@ -67,12 +67,12 @@ done
 
 Graphing the data obtained on a Frequency-Sample chart (source code for python grapher available on project [repo](https://github.com/supersonicjellybean/aspire-es1-531-p7kk-pentium-N3710-Investigation).)
 
-A. Idle (Default Governor)![](Graph%202A.png)
+A. Idle (Default Governor)![](assets/Graph%202A.png)
 <div align="center">Graph 2A: Frequency-Sample graph under Idle conditions</div>
 
-B. Under load (Default Governor)![](Graph%202B.png)<div align="center">Graph 2B: Frequency-Sample graph under load (Default Governor)</div>
+B. Under load (Default Governor)![](assets/Graph%202B.png)<div align="center">Graph 2B: Frequency-Sample graph under load (Default Governor)</div>
 
-C. Under load (Performance Governor)![](Graph%202C.png)
+C. Under load (Performance Governor)![](assets/Graph%202C.png)
 <div align="center">Graph 2C: Frequency-Sample graph under load (Performance Governor)</div>
 
 On paper, the logger was expected to take exactly 5 minutes to complete its task and terminate. Experimentally, however, it took an average of 553.32 seconds (⁠9 minutes and 13 seconds) due to the overhead of spawning multiple subprocesses per log.
@@ -93,14 +93,14 @@ Regardless of the manner of assertion, when a PROCHOT# trip is active, the proce
 
 Tools exist to ‘disable’ BD_PROCHOT entirely, as it is rather notorious for causing performance issues much like what I was dealing with. However, ThrottleStop, a well known utility for altering CPU behavior, and rather well-known for its ability to ‘disable’ BD_PROCHOT, showed the  “BD_PROCHOT” box to be greyed out and unchecked.
 
-![](Image%203A.png)
+![](assets/Image%203A.png)
 <div align="center">Image 3A: ThrottleStop showing greyed out and unchecked “BD_PROCHOT” box</div>
 
 As BD_PROCHOT is a physical safety mechanism, it cannot simply be ‘turned off’. Rather, clearing bit 0 of MSR 0x1FC acts as a logical mask inside the processor, forcing the hardware to ‘ignore’ the BD_PROCHOT signal regardless of the line's physical voltage. Indeed, this is what popular tools like [ThrottleStop](https://www.techpowerup.com/download/techpowerup-throttlestop/) do to ‘disable’ BD_PROCHOT.
 
 Since ThrottleStop greyed out the BD_PROCHOT box, I used another program designed to read, inspect, and modify almost all computer hardware settings, [RWEverything](https://rweverything.com/).
 
-![](Image%203B.png)
+![](assets/Image%203B.png)
 <div align="center">Image 3B: RWEverything window showing results of querying MSR 0x1FC</div>
 
 Querying MSR 0x1FC using RWEverything returned a greyed out 64-bit hexadecimal zero value. It was unclear whether the register held a PROCHOT# trip mask or if the program was encountering an error trying to read the register address. Despite cross-referencing dozens of screenshots and forum threads, not a single documented case of such behavior on a Braswell chip was found. However, I coincidentally found the [Intel® 64 and IA-32 Architectures Software Developer Manuals](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html), Volume 4: Model-Specific Registers, which detailed available registers on each processor family and their corresponding microarchitecture (here, the 06_4CH family, on the ‘Airmont’ microarchitecture). Indeed, 0x1FC was not listed in any of the tables reflecting my processor. As such, there is not enough information to confirm or deny if BD_PROCHOT is active.
@@ -121,7 +121,7 @@ Using Intel’s SDM Volume 4, MSRs potentially relevant to throttling, performan
 | MSR_FSB_FREQ        | 0xCD             |
 <div align="center">Table 4A: Shortlisted MSRs (sourced from Intel SDM Vol.4, “MSRs in Intel Atom® Processors Based on Airmont Microarchitecture”)</div>
 
-![](Image%204A.png)
+![](assets/Image%204A.png)
 <div align="center">Image 4A: RWEverything window showing MSR values</div>
 
 Relevant values from Image 4A will be copied over to Table 4B for reference.
@@ -166,14 +166,14 @@ It is worth noting that BD_PROCHOT can be asserted for more than just overheatin
 
 Reason 3 directly contradicts itself. The PROCHOT# trip is being asserted, the temperature is over the thermal threshold, yet the processor’s die temperatures are staying relatively cool and at a large delta from T<sub>junction</sub>, as established in the conclusion of Hypothesis 4. To trace the PROCHOT# circuit, a schematic of the motherboard (Wistron Domino BA14285-1) and a boardview file is needed.
 
-![](Image%20FA.png)
+![](assets/Image%20FA.png)
 <div align="center">Image FA: Annotated Schematic of processor I/O, detailing components relevant to PROCHOT#. R1860 is the primary suspect here, since abnormal behavior by R1860 (20kΩ pull up resistor responsible for keeping PROCHOT# at 1.8V) would result in a false positive PROCHOT# trip.</div>
-![](Image%20FB.png)
+![](assets/Image%20FB.png)
 <div align="center">Image FB: Collated view of motherboard.</div>
 
 By cross-referencing the physical silkscreen markings on the board with the motherboard’s CAD file in OpenBoardView, I located PROCHOT#’s pull-up circuit.
 
-![](Image%20FC.png)
+![](assets/Image%20FC.png)
 <div align="center">Image FC: Left: OpenBoardView CAD layout of the PROCHOT# pull-up circuit Right: Annotated macro photo of corresponding SMD resistors and their resistances
 </div>
 
@@ -192,7 +192,7 @@ Given the observations made above, it would be most sensible to get a technician
 ## Option 1; Disabling TM1 and TM2:
 The documentation for the N-series Intel® Pentium® Processors and Intel® Celeron® Processors implies that Thermal Monitor 1 and Thermal Monitor 2, the mechanisms responsible for throttling could be disabled, and doing so should theoretically disable the throttling mechanism used by the PROCHOT# trip.
 
-![](Image%20O1A.png)
+![](assets/Image%20O1A.png)
 <div align="center">Image O1A: Datasheet for N-series Intel® Pentium® Processors and Intel® Celeron® Processors, section 5.5.1: PROCHOT# states: “Assertion of the PROCHOT# input will trigger Thermal Monitor 1 or Thermal Monitor 2 throttling mechanisms if they are enabled”</div>
 
 The Intel SDM Volume 4 documents MSR 0x1A0, otherwise known as “IA32_MISC_ENABLE”, whose 3rd bit is the “Automatic Thermal Control Circuit Enable (R/W)” bit, set to zero by default (on Airmont and Silvermont processors). However, upon retrieving its value (0x850089), it became apparent that the third bit was set to one, and therefore, TM1 and TM2 were enabled. It turns out that BIOS manufacturers often enable TM1 and TM2 by default.
@@ -205,7 +205,7 @@ sudo wrmsr 0x1A0 0x850081
 
 Reading MSR 0x1A0 now reflected “850081”, confirming that the changes had taken place. However, no change was observed in the throttling behavior exhibited by the CPU.
 
-![](Image%20O1B.png)
+![](assets/Image%20O1B.png)
 <div align="center">Image O1B: Intel SDM Vol 4’s documentation on MSR 0x1A0</div>
 
 While the SDM did indeed mention that “in some products clearing this bit might be ignored in critical thermal conditions,” I had hoped that the assertion of BD_PROCHOT would not be considered a ‘critical thermal condition’. However, it makes sense why a PROCHOT# trip would be responded to with extreme precaution, as it is the literal mechanism responsible for ensuring the silicon doesn’t cook itself.
@@ -215,14 +215,14 @@ If disabling the processor’s throttling mechanism doesn’t work, we need to f
 
 The NVRAM (Non-Volatile Random Access Memory) holds the configuration used by the BIOS to set up the processor at boot (Refer Appendix 2 for more info). Dumping the BIOS and loading it into a program called [UEFITool](https://github.com/longsoft/uefitool), and searching for the keyword “PROCHOT” yields several results, mainly within setuputility/PE32 Image section.
 
-![](Image%20O2A.png)
+![](assets/Image%20O2A.png)
 <div align="center">Image O2A: Screenshot of UEFITool displaying search results of “PROCHOT” in the dumped BIOS file</div>
 
 Extracting the PE32 Image Section, we get a .efi file, a compiled UEFI binary from which IFR’s (Internal Form Representation) can be extracted. This describes the menus, options, strings, and settings that are displayed in a BIOS menu. However, it is worth noting that the IFR does not hold the current values for anything, rather, the BIOS loads the text and placeholder material from an IFR, whereas the NVRAM holds the default and current settings.
 
 [IFRExtractor](https://github.com/LongSoft/IFRExtractor-RS), a tool used for extracting the IFR from UEFI Binaries created nine text files from the extracted PE32 Image Section. Each holding a different page (Such as ‘thermals’, ‘power’, or even just language variants). Of the nine files, two mentioned the word “PROCHOT”; “Advanced”, and “Power”, both of which were never visible when accessing the BIOS.
 
-![](Image%20O2B.png)
+![](assets/Image%20O2B.png)
 <div align="center">Image O2B: Extracted IFR for the “Power” page, reflecting 3 results for “PROCHOT”</div>
 
 ‘OneOf Prompt: “Bi-Directional PROCHOT#” reflects a selection menu, had Acer not disabled this page. The ‘Help’ section is a description of the feature, and it reads “When a processor thermal sensor trips(either core),the PROCHOT# will be driven.If bi-directional is enable ,external agents can drive PROCHOT# to throttle.” This is precisely the feature we need, and ‘VarStoreId’ and ‘VarOffset’ reflect the data structure where the setting is held and the offset at which the setting is stored (0x101). Here, the offset is at byte index 257, the 258th byte, and ‘size’ reflects that the corresponding variable is 8 bits (1 byte) in size.
@@ -233,7 +233,7 @@ However, booting into a UEFI shell and attempting to write to NVRAM variables at
 
 When the UEFI shell tries to write to NVRAM by calling the SetVariable() function, it calls the VariableSmmRuntimeDxe driver, which forwards the request to the VariableSmm UEFI driver, which helps interact securely with NVRAM variables by ensuring no unauthorized changes are made to NVRAM (see Appendix 2 for more info), and  is likely blocking our write request.
 
-![](Image%20O2C.jpeg)
+![](assets/Image%20O2C.jpeg)
 <div align="center">Image O2C: UEFI Shell reflecting error writing to VarOffset 0x101 and 0x208 reflecting 0.</div>
 
 The only way to write to NVRAM while VariableSmm is actively preventing it is to flash the SPI chip externally while the system is powered off. However, if this is the route to be taken, I’d rather flash an unlocked image of the BIOS that exposes all the hidden settings available in the BIOS menu.
@@ -248,7 +248,7 @@ To claim an unclaimed GPIO pin via sysfs, the global GPIO number needs to be wri
 
 A processor has many pins, but so many more functions. Hence, for most circuits, a multiplexer sits between the internal circuitry and the CPU’s BGA. Indeed, PROCHOT_B is one such ball (usually, only power and pins that deal with high bandwidth data are exempt from having a multiplexer), and as seen in the linux kernel’s GPIO Controller source code for the cherryview and brasswell architectures, PROCHOT_B (“PROCHOT_N” according to the ‘N-series Intel® Pentium® Processors and Intel® Celeron® Processors Datasheet – Volume 2’), it has a community ID of 32. (Intel GPIO Controllers divide pins into ‘communities’, each with their own base ID.)
 
-![](Image%20O3A.png)
+![](assets/Image%20O3A.png)
 <div align="center">Image O3A: Intel’s pinctrl-cherryview driver for GPIO control of Cherryview/Braswell SoCs. Note that PROCHOT_B is pin 32 (line 311) in the north community (line 284).</div>
 
 To find the Base ID for the community for PROCHOT_B, the following commands were run:
@@ -299,7 +299,7 @@ The first command claims PROCHOT_B for userspace usage; the second sets it to hi
 #### Part 2: Windows
 Windows doesn’t allow running unsigned drivers without enabling Test Signing Mode, which is a rabbit hole best avoided. Luckily, we don’t require a driver to apply this fix in a volatile manner. Using the sysfs GPIO Interface as shown above isn’t actually necessary- it’s a choice made for convenience as it simply abstracts away the ugly register mechanics otherwise needed to reconfigure PADCTRL0 (Pin mode, direction, electrical termination, and I/O data state) and PADCTRL1 (Interrupt triggering, signal inversion, electrical output type, and lock). These are, in fact, the exact same mechanics used in Hypothesis 4 to extract information from MSR values.
 
-![](Image%20O3B.png)
+![](assets/Image%20O3B.png)
 <div align="center">Image O3B: RWEverything, Task Manager, and CPU-Z prior to the MMIO configuration fix</div>
 
 0xFED8CC10 corresponds to PADCTRL0, and 0xFED8CC14 to PADCTRL1 (see Appendix 4). Comparing before and after values of these registers from linux when we use the sysfs workaround, we get the following table:
@@ -313,13 +313,13 @@ Windows doesn’t allow running unsigned drivers without enabling Test Signing M
 
 From the values in Table O3A, we can use RWEverything to edit addresses FED8CC14 and FED8CC10 (in that order, first ensuring that PADCTRL1 is configured to ensure that RX/TX signal inversion is disabled, as a safety precaution).
 
-![](Image%20O3C.png)
+![](assets/Image%20O3C.png)
 <div align="center">As seen above, editing FED8CC14 and FED8CC10 to match the values observed in antiX after the sysfs workaround has brought about the exact same behavior in Windows- i.e, the system is running at its proper clock speeds, as shown by both CPU-Z and Task Manager.</div>
 
 #### Part 3: Quantifying and Recording jump in performance
 (NOTE: These measurements have been taken on antiX linux)
 
-![](Graph%20O3A.png)
+![](assets/Graph%20O3A.png)
 <div align="center">Graph O3A: Frequency-Sample graph under load (Default Governor)</div>
 
 Graph O3A shows the new frequencies under the exact same testing conditions as Graph 2B. Once again, a part of the graph shows apparently random values, but this again can be attributed to the 5 minute stress test ending before the logger, and even the ‘random’ values appear to be far above the 0.48GHz floor previously observed. Furthermore, under load, all cores appear to be locked to 2.56GHz, showing that the processor can now run at full speeds.
@@ -392,7 +392,7 @@ $ sudo grep -rn "PROCHOT" /sys/kernel/debug/pinctrl/ /sys/kernel/debug/gpio 2>/d
 
 ### Appendix 4:
 
-![](Image%20A4A.png)
+![](assets/Image%20A4A.png)
 <div align="center">Image A4A: pinctrl-cherryview.c macro definitions</div>
 
 As seen in the above image, pintrl-cherryview.c defines several macros. For us, the relevant ones are:
@@ -421,7 +421,7 @@ Address (PADCTRL0) = 0xFED88000 + 0x4400 + (2*(0x400)) + (2*(0x8))
 ```
 Thus, Address(PADCTRL0) = 0xFED8CC10
 
-![](Image%20A4B.png)
+![](assets/Image%20A4B.png)
 <div align="center">Image A4B: pinctrl-cherryview.c line 60 showing PADCTRL1 at relative offset 0x04</div>
 
 | CHV_PADCTRL1 | 0x004   [relative to family base address] |
